@@ -142,13 +142,16 @@ isolated function sendVoiceBriefing(string script) returns string|error {
 
 isolated function sendVoiceViaTelegram(string script) returns error? {
     json ttsBody = {
-        model: "gpt-4o-mini-tts",
-        voice: "alloy",
-        input: script,
-        response_format: "opus"
+        text: script,
+        model_id: "eleven_multilingual_v2"
     };
-    http:Response ttsRes = check openaiClient->post("/v1/audio/speech", ttsBody);
-    check checkOk(ttsRes, "OpenAI TTS");
+    map<string> headers = {
+        "xi-api-key": elevenlabsApiKey,
+        "Accept": "audio/ogg"
+    };
+    string ttsPath = string `/v1/text-to-speech/${elevenlabsVoiceId.trim()}?output_format=opus_48000_64`;
+    http:Response ttsRes = check elevenlabsClient->post(ttsPath, ttsBody, headers);
+    check checkOk(ttsRes, "ElevenLabs TTS");
     byte[] audioBytes = check ttsRes.getBinaryPayload();
 
     mime:ContentDisposition chatDisposition = new;

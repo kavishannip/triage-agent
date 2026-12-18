@@ -19,7 +19,6 @@ final http:Client telegramClient = check new (telegramApiUrl, {
     timeout: 60
 });
 
-final http:Client openaiClient = check new ("https://api.openai.com", {
-    auth: {token: llmApiKey},
+final http:Client elevenlabsClient = check new ("https://api.elevenlabs.io", {
     timeout: 60
 });

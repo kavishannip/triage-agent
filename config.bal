@@ -8,8 +8,12 @@ configurable string webhookSecret = ?;
 configurable string telegramBotToken = ?;
 # Target Telegram chat ID for maintainer alerts
 configurable string telegramChatId = ?;
-# OpenAI API key (used for both LLM reasoning and TTS voice briefings)
+# OpenAI API key for LLM reasoning
 configurable string llmApiKey = ?;
+# ElevenLabs API key for urgent voice briefings
+configurable string elevenlabsApiKey = ?;
+# ElevenLabs voice ID (defaults to "George"; override with any voice ID from your account)
+configurable string elevenlabsVoiceId = "JBFqnCBsd6RMkjVDRZzb";
 # Telegram Bot API base URL
 configurable string telegramApiUrl = "https://api.telegram.org";
 

@@ -7,8 +7,10 @@ webhookSecret = "your-webhook-secret"
 telegramBotToken = "123456:ABC-..."
 telegramChatId = "123456789"
 llmApiKey = "sk-..."
+elevenlabsApiKey = "sk_..."
 
-# Optional (defaults to https://api.telegram.org)
+# Optional
+# elevenlabsVoiceId = "JBFqnCBsd6RMkjVDRZzb"
 # telegramApiUrl = "https://api.telegram.org"
 
 [ballerina.workflow]
