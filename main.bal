@@ -10,7 +10,7 @@ service github:IssuesService on githubListener {
 
     remote function onClosed(github:IssuesEvent payload) returns error? {
         IssueWebhookPayload|error event = payload.toJson().fromJsonWithType();
-        if event is IssueWebhookPayload {
+        if event is IssueWebhookPayload && isTargetRepo(event.repository.full_name) {
             deleteRunInstance(buildIssueKey(event.repository.full_name, event.issue.number));
         }
     }
@@ -19,6 +19,11 @@ service github:IssuesService on githubListener {
         IssueWebhookPayload|error event = payload.toJson().fromJsonWithType();
         if event is error {
             log:printError("Failed to parse IssuesEvent payload", event);
+            return;
+        }
+
+        if !isTargetRepo(event.repository.full_name) {
+            log:printInfo("Ignoring issue from non-target repository", repo = event.repository.full_name);
             return;
         }
 
@@ -68,6 +73,10 @@ service github:IssueCommentService on githubListener {
             return;
         }
 
+        if !isTargetRepo(event.repository.full_name) {
+            return;
+        }
+
         string commentBody = event.comment.body.trim();
         if commentBody.startsWith(COMMENT_PREFIX) {
             return;
@@ -76,6 +85,11 @@ service github:IssueCommentService on githubListener {
             return;
         }
         if event.comment.user.login != event.issue.user.login {
+            return;
+        }
+
+        if !isTargetRepo(event.repository.full_name) {
+            log:printInfo("Ignoring issue from non-target repository", repo = event.repository.full_name);
             return;
         }
 

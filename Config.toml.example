@@ -2,6 +2,7 @@
 # On Choreo, set the tokens/keys as Secrets under Configs & Secrets.
 
 githubToken = "github_pat_..."
+targetRepo = "owner/repo"
 webhookSecret = "your-webhook-secret"
 telegramBotToken = "123456:ABC-..."
 telegramChatId = "123456789"

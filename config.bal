@@ -1,5 +1,7 @@
-# GitHub Personal Access Token (Issues: Read & Write, Metadata: Read-only)
+# GitHub Personal Access Token (Issues: Read & Write, Metadata: Read-only, scoped to targetRepo)
 configurable string githubToken = ?;
+# Single GitHub repository this agent is allowed to triage, in "owner/repo" format
+configurable string targetRepo = ?;
 # Secret configured on the GitHub repository webhook
 configurable string webhookSecret = ?;
 # Telegram bot token from @BotFather
@@ -22,3 +24,7 @@ final readonly & string[] ALLOWED_LABELS = [
     "critical",
     "duplicate"
 ];
+
+isolated function isTargetRepo(string repoFullName) returns boolean {
+    return repoFullName.trim().toLowerAscii() == targetRepo.trim().toLowerAscii();
+}

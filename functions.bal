@@ -12,6 +12,7 @@ import ballerina/workflow;
 # + return - JSON array of matching open issues (number, title, url), or "[]"
 @workflow:Activity
 isolated function searchIssues(string owner, string repo, string query, int excludeIssueNumber) returns string|error {
+    check ensureTargetRepo(owner, repo);
     string searchExpr = string `${query} repo:${owner}/${repo} is:issue is:open`;
     string encodedQuery = check url:encode(searchExpr, "UTF-8");
     http:Response res = check githubClient->get(string `/search/issues?q=${encodedQuery}&per_page=10`, GITHUB_HEADERS);
@@ -46,6 +47,7 @@ isolated function updateIssue(
         string[] removeLabels = [],
         boolean closeAsDuplicate = false
 ) returns string|error {
+    check ensureTargetRepo(owner, repo);
     string[] toAdd = [];
     foreach string label in addLabels {
         if ALLOWED_LABELS.indexOf(label) == () {
@@ -98,6 +100,7 @@ isolated function updateIssue(
 # + return - "commented" on success, or an error
 @workflow:Activity
 isolated function commentOnIssue(string owner, string repo, int issueNumber, string body) returns string|error {
+    check ensureTargetRepo(owner, repo);
     string trimmed = body.trim();
     string finalBody = trimmed.startsWith(COMMENT_PREFIX) ? trimmed : string `${COMMENT_PREFIX} ${trimmed}`;
     string path = string `/repos/${owner}/${repo}/issues/${issueNumber}/comments`;
@@ -167,6 +170,13 @@ isolated function sendVoiceViaTelegram(string script) returns error? {
     req.setBodyParts([chatIdPart, voicePart], contentType = mime:MULTIPART_FORM_DATA);
     http:Response tgRes = check telegramClient->post(string `/bot${telegramBotToken}/sendVoice`, req);
     check checkOk(tgRes, "Telegram sendVoice");
+}
+
+isolated function ensureTargetRepo(string owner, string repo) returns error? {
+    string fullName = string `${owner}/${repo}`;
+    if !isTargetRepo(fullName) {
+        return error(string `Repository ${fullName} is not allowed (configured targetRepo: ${targetRepo})`);
+    }
 }
 
 isolated function checkOk(http:Response res, string context) returns error? {
