@@ -15,6 +15,24 @@ service github:IssuesService on githubListener {
         }
     }
 
+    // Required by ballerinax/trigger.github:0.12.0 IssuesService contract
+    remote function onReopened(github:IssuesEvent payload) returns error? {}
+    remote function onTransferred(github:IssuesEvent payload) returns error? {}
+    remote function onPinned(github:IssuesEvent payload) returns error? {}
+    remote function onUnpinned(github:IssuesEvent payload) returns error? {}
+    remote function onAssigned(github:IssuesEvent payload) returns error? {}
+    remote function onUnassigned(github:IssuesEvent payload) returns error? {}
+    remote function onLabeled(github:IssuesEvent payload) returns error? {}
+    remote function onUnlabeled(github:IssuesEvent payload) returns error? {}
+    remote function onMilestoned(github:IssuesEvent payload) returns error? {}
+    remote function onDemilestoned(github:IssuesEvent payload) returns error? {}
+    remote function onEdited(github:IssuesEvent payload) returns error? {}
+    remote function onDeleted(github:IssuesEvent payload) returns error? {}
+    remote function onLocked(github:IssuesEvent payload) returns error? {}
+    remote function onUnlocked(github:IssuesEvent payload) returns error? {}
+    remote function onTyped(github:IssuesEvent payload) returns error? {}
+    remote function onUntyped(github:IssuesEvent payload) returns error? {}
+
     function handleIssueOpened(github:IssuesEvent payload) {
         IssueWebhookPayload|error event = payload.toJson().fromJsonWithType();
         if event is error {
@@ -65,6 +83,12 @@ service github:IssueCommentService on githubListener {
     remote function onCreated(github:IssueCommentEvent payload) returns error? {
         _ = start self.handleCommentCreated(payload);
     }
+
+    // Required by ballerinax/trigger.github:0.12.0 IssueCommentService contract
+    remote function onEdited(github:IssueCommentEvent payload) returns error? {}
+    remote function onDeleted(github:IssueCommentEvent payload) returns error? {}
+    remote function onPinned(github:IssueCommentEvent payload) returns error? {}
+    remote function onUnpinned(github:IssueCommentEvent payload) returns error? {}
 
     function handleCommentCreated(github:IssueCommentEvent payload) {
         IssueCommentWebhookPayload|error event = payload.toJson().fromJsonWithType();
