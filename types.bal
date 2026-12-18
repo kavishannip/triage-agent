@@ -23,12 +23,14 @@ type GitHubComment record {
 };
 
 type IssueWebhookPayload record {
+    string action;
     GitHubRepository repository;
     GitHubIssue issue;
     GitHubUser? sender = ();
 };
 
 type IssueCommentWebhookPayload record {
+    string action;
     GitHubRepository repository;
     GitHubIssue issue;
     GitHubComment comment;
