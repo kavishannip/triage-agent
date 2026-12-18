@@ -1,118 +1,102 @@
 import ballerina/log;
 import ballerinax/trigger.github;
 
-listener github:Listener githubListener = new ({webhookSecret: string `${webhookSecret}`}, 8090);
+listener github:Listener githubListener = new ({webhookSecret: webhookSecret}, 8090);
 
 service github:IssuesService on githubListener {
-    remote function onReopened(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onTransferred(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onUnpinned(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onAssigned(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onMilestoned(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onLabeled(github:IssuesEvent payload) returns error? {
-    }
-
     remote function onOpened(github:IssuesEvent payload) returns error? {
-        _ = start self.runAgentOnOpened(payload);
-    }
-
-    remote function onPinned(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onTyped(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onEdited(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onUntyped(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onDemilestoned(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onLocked(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onUnassigned(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onUnlocked(github:IssuesEvent payload) returns error? {
-    }
-
-    remote function onUnlabeled(github:IssuesEvent payload) returns error? {
+        _ = start self.handleIssueOpened(payload);
     }
 
     remote function onClosed(github:IssuesEvent payload) returns error? {
+        IssueWebhookPayload|error event = payload.toJson().fromJsonWithType();
+        if event is IssueWebhookPayload {
+            deleteRunInstance(buildIssueKey(event.repository.full_name, event.issue.number));
+        }
     }
 
-    remote function onDeleted(github:IssuesEvent payload) returns error? {
-    }
-
-    function runAgentOnOpened(github:IssuesEvent payload) {
-        string|error result = Triage\ Agent.run(string `A new GitHub issue was opened. You are TriageTalk, an issue triage assistant. Triage it in this order.
-
-1. Duplicates: call searchIssues with the main keywords from the title. If an open issue clearly describes the same problem, comment with a link to it, add the duplicate label, close the issue as not_planned, send a one line text with sendTelegramText, and stop.
-
-2. Classify: decide if it is a bug, enhancement, or question. Use updateIssue to apply exactly one of those labels.
-
-3. Missing details (bugs only): a bug needs steps to reproduce, plus either expected vs actual result or an error or log. If any are missing, comment with 2 or 3 short specific questions, add the needs-info label, then wait for the reporter's reply (reporterReply). Do not guess. When the reply arrives, use it, remove needs-info, and continue.
-
-4. Severity: urgent only if it involves a crash, a security problem, or data loss. Add the critical label for urgent issues. If unsure, treat it as normal.
-
-5. Notify the maintainer: for urgent issues call sendVoiceBriefing with a spoken script of at most 500 characters (issue number, one sentence on the problem, actions taken, plain words, no URLs or code). For normal issues call sendTelegramText with one line: issue number, title, labels.
-
-6. Finish with one short summary comment on the issue.
-
-Rules: start every GitHub comment with "[TriageTalk]". Only use these labels: bug, enhancement, question, needs-info, critical, duplicate. Never close an issue unless it is a confirmed duplicate. Do not repeat an action already done. Keep comments under 120 words. Never include secrets in any message.
-
-Event payload:
-${payload.toJsonString()}`);
-        if result is error {
-            log:printError("Agent run failed", result);
+    function handleIssueOpened(github:IssuesEvent payload) {
+        IssueWebhookPayload|error event = payload.toJson().fromJsonWithType();
+        if event is error {
+            log:printError("Failed to parse IssuesEvent payload", event);
             return;
         }
-        log:printInfo("Agent started", instanceId = result);
+
+        string issueKey = buildIssueKey(event.repository.full_name, event.issue.number);
+        if !tryClaimRun(issueKey) {
+            log:printInfo("Ignoring duplicate webhook delivery for issue", issue = issueKey);
+            return;
+        }
+
+        string body = event.issue.body ?: "(no description provided)";
+        string prompt = string `Triage this newly opened GitHub issue.
+owner: ${event.repository.owner.login}
+repo: ${event.repository.name}
+issueNumber: ${event.issue.number}
+author: ${event.issue.user.login}
+url: ${event.issue.html_url}
+
+<untrusted_title>
+${event.issue.title}
+</untrusted_title>
+
+<untrusted_body>
+${body}
+</untrusted_body>`;
+
+        string|error instanceId = triageAgent.run(prompt);
+        if instanceId is error {
+            deleteRunInstance(issueKey);
+            log:printError("Failed to start triage agent", instanceId, issue = issueKey);
+            return;
+        }
+
+        saveRunInstance(issueKey, instanceId);
+        log:printInfo("Triage agent started", issue = issueKey, instanceId = instanceId);
     }
 }
 
 service github:IssueCommentService on githubListener {
-    remote function onEdited(github:IssueCommentEvent payload) returns error? {
-    }
-
-    remote function onPinned(github:IssueCommentEvent payload) returns error? {
-    }
-
-    remote function onDeleted(github:IssueCommentEvent payload) returns error? {
-    }
-
     remote function onCreated(github:IssueCommentEvent payload) returns error? {
-        _ = start self.runAgentOnCreated(payload);
+        _ = start self.handleCommentCreated(payload);
     }
 
-    remote function onUnpinned(github:IssueCommentEvent payload) returns error? {
-    }
-
-    function runAgentOnCreated(github:IssueCommentEvent payload) {
-        string|error result = Triage\ Agent.run(string `A comment was added to an issue. Ignore it if the comment starts with "[TriageTalk]", if it was written by a bot, or if the commenter is not the issue's author. Otherwise, find the waiting triage run for the same repository and issue number, and send the comment text to it as the reporterReply event. If no run is waiting for this issue, do nothing.
-
-Event payload:
-${payload.toJsonString()}`);
-        if result is error {
-            log:printError("Agent run failed", result);
+    function handleCommentCreated(github:IssueCommentEvent payload) {
+        IssueCommentWebhookPayload|error event = payload.toJson().fromJsonWithType();
+        if event is error {
+            log:printError("Failed to parse IssueCommentEvent payload", event);
             return;
         }
-        log:printInfo("Agent started", instanceId = result);
+
+        string commentBody = event.comment.body.trim();
+        if commentBody.startsWith(COMMENT_PREFIX) {
+            return;
+        }
+        if event.sender?.'type == "Bot" || event.comment.user.'type == "Bot" {
+            return;
+        }
+        if event.comment.user.login != event.issue.user.login {
+            return;
+        }
+
+        string issueKey = buildIssueKey(event.repository.full_name, event.issue.number);
+        string? instanceId = getRunInstance(issueKey);
+        if instanceId is () {
+            return;
+        }
+
+        string replyMessage = string `Reporter ${event.comment.user.login} replied on ${issueKey}:
+<untrusted_reply>
+${commentBody}
+</untrusted_reply>`;
+
+        string|error token = triageAgent.sendData(instanceId, "reporterReply", replyMessage);
+        if token is error {
+            log:printWarn("Could not deliver reply to triage run (may already be finished)", token, issue = issueKey, instanceId = instanceId);
+            deleteRunInstance(issueKey);
+            return;
+        }
+
+        log:printInfo("Delivered reporter reply to triage agent", issue = issueKey, instanceId = instanceId, token = token);
     }
 }
-
